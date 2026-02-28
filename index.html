@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Risky Ladder Streamer Mode</title>
+
+<style>
+
+body{
+margin:0;
+font-family:Arial;
+background:radial-gradient(circle at 50% 20%, #2a0040, #000);
+color:white;
+text-align:center;
+}
+
+/* Title */
+
+h1{
+color:gold;
+text-shadow:0 0 15px #d000ff;
+}
+
+/* Multiplier */
+
+#multiplier{
+font-size:75px;
+color:#00aaff;
+margin:20px;
+transition:0.4s;
+}
+
+/* Ladder */
+
+#ladder{
+display:flex;
+flex-direction:column-reverse;
+align-items:center;
+max-height:420px;
+overflow:hidden;
+}
+
+.rung{
+width:160px;
+height:44px;
+margin:3px;
+border-radius:8px;
+border:2px solid gold;
+background:#220033;
+font-size:13px;
+display:flex;
+align-items:center;
+justify-content:center;
+transition:0.3s;
+}
+
+.rung.active{
+background:gold;
+color:black;
+box-shadow:0 0 12px gold;
+}
+
+/* Panel */
+
+#panel{
+position:fixed;
+bottom:0;
+left:0;
+right:0;
+background:#150022;
+padding:14px;
+display:flex;
+justify-content:center;
+gap:10px;
+flex-wrap:wrap;
+}
+
+button{
+padding:10px 16px;
+border-radius:8px;
+border:2px solid gold;
+background:purple;
+color:white;
+font-size:14px;
+}
+
+input{
+width:80px;
+text-align:center;
+padding:6px;
+}
+
+/* Info strip */
+
+#infoStrip{
+margin-top:8px;
+font-size:14px;
+opacity:0.85;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>RISKY LADDER™</h1>
+
+<div id="multiplier">1.00x</div>
+
+<div id="ladder"></div>
+
+<div id="rollText"></div>
+
+<!-- CONTROL PANEL -->
+
+<div id="panel">
+
+Bet $
+<input type="number" id="bet" value="10">
+
+<button onclick="climb()">Climb</button>
+<button onclick="cashOut()">Cash Out</button>
+
+<div id="infoStrip">
+Balance $<span id="balance">1000</span>
+• Streak <span id="streak">0</span>
+• Jackpot $<span id="jackpot">0</span>
+</div>
+
+</div>
+
+<script>
+
+/* STATE */
+
+let balance=1000;
+let streak=0;
+let jackpot=0;
+
+let rung=0;
+let multipliers=[];
+let active=true;
+let apex=Math.random()<0.03;
+
+/* Ladder Build */
+
+const ladder=document.getElementById("ladder");
+
+function generateLadder(){
+
+ladder.innerHTML="";
+rung=0;
+multipliers=[];
+active=true;
+
+apex=Math.random()<0.03;
+
+for(let i=0;i<10;i++){
+
+let div=document.createElement("div");
+div.className="rung";
+div.innerText="?";
+
+ladder.appendChild(div);
+}
+
+highlight();
+}
+
+/* Survival Curve (Streamer rarity mode) */
+
+function survivalChance(r){
+
+return Math.max(0.82, 0.97 - (r * 0.007));
+
+}
+
+/* Multiplier Curve (Hype rarity exponential) */
+
+function multiplierCurve(r){
+
+let base = 1.15 + Math.random()*0.25;
+
+return Math.pow(base, r+1);
+
+}
+
+/* Climb */
+
+function climb(){
+
+if(!active){
+generateLadder();
+return;
+}
+
+let bet=parseFloat(document.getElementById("bet").value);
+
+if(rung===0 && bet>balance) return;
+
+if(rung===0){
+balance-=bet;
+jackpot+=bet*0.01;
+}
+
+let roll=Math.random()*100;
+
+let crashThreshold = 20 + rung*6;
+
+animateRoll(()=>{
+
+if(roll<crashThreshold){
+
+document.getElementById("rollText").innerText="💥 CRASH";
+
+streak=0;
+active=false;
+
+setTimeout(generateLadder,3000);
+updateStats();
+return;
+}
+
+let multi = multiplierCurve(rung);
+
+multipliers[rung]=parseFloat(multi.toFixed(2));
+
+ladder.children[rung].innerText=
+multipliers[rung]+"x";
+
+rung++;
+
+highlight();
+updateStats();
+
+if(rung>=10){
+triggerStorm();
+}
+
+});
+
+}
+
+/* Roll Animation */
+
+function animateRoll(callback){
+
+let bar=0;
+
+let interval=setInterval(()=>{
+
+bar+=2;
+
+if(bar>=100){
+
+clearInterval(interval);
+callback();
+
+}
+
+},12);
+
+}
+
+/* Cashout */
+
+function cashOut(){
+
+if(rung===0||!active) return;
+
+let bet=parseFloat(document.getElementById("bet").value);
+
+let payout=bet*(multipliers[rung-1]||1);
+
+balance+=payout;
+
+streak++;
+
+if(apex && rung>=10){
+balance+=jackpot;
+jackpot=0;
+}
+
+document.getElementById("rollText").innerText=
+"💰 $"+payout.toFixed(2);
+
+active=false;
+
+updateStats();
+
+setTimeout(generateLadder,3000);
+
+}
+
+/* Storm Apex */
+
+function triggerStorm(){
+
+document.getElementById("rollText").innerText=
+"🌩 Eye Storm Legendary Phase";
+
+if(Math.random()<0.08){
+
+if(Math.random()<0.02){
+
+multipliers[9]*=3.5;
+ladder.children[9].innerText=
+"👁 JACKPOT "+multipliers[9].toFixed(2)+"x";
+
+}
+
+}
+
+}
+
+/* Highlight */
+
+function highlight(){
+
+document.querySelectorAll(".rung").forEach(r=>r.classList.remove("active"));
+
+if(rung<10)
+ladder.children[rung].classList.add("active");
+
+}
+
+/* Stats */
+
+function updateStats(){
+
+document.getElementById("balance").innerText=balance.toFixed(2);
+document.getElementById("streak").innerText=streak;
+document.getElementById("jackpot").innerText=jackpot.toFixed(2);
+
+}
+
+/* INIT */
+
+generateLadder();
+updateStats();
+
+</script>
+
+</body>
+</html>
